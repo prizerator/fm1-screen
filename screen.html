@@ -14,37 +14,64 @@
 html, body { margin: 0; height: 100%; background: #000; color: #9a9a9a; overflow: hidden;
     font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-#stage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; }
-#pad { flex: 0 0 auto; height: env(safe-area-inset-top, 0px); }
-canvas { display: block; flex: 0 0 auto; background: #000; image-rendering: pixelated; image-rendering: crisp-edges; }
-#bar { flex: 1 1 auto; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 14px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); min-height: 0; }
-#row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-button, label.btn { font: inherit; font-size: 17px; font-weight: 600; letter-spacing: .04em; color: #000; background: #e8e8e8;
-    border: 0; border-radius: 999px; padding: 14px 30px; cursor: pointer; }
-button.quiet { color: #bdbdbd; background: #1c1c1c; font-weight: 500; padding: 12px 22px; }
+#stage { position: fixed; top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px);
+    bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px); }
+#pic { position: absolute; }
+#pic canvas { position: absolute; display: block; background: #000; }
+#screen.px { image-rendering: pixelated; image-rendering: crisp-edges; }
+#panel { position: absolute; display: block; }
+#bar { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; padding: 10px 12px 12px; }
+#bar.side { left: auto; top: 0; padding: 12px 10px; }
+#row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+button, label.btn { font: inherit; font-size: 16px; font-weight: 600; letter-spacing: .04em; color: #000; background: #e8e8e8;
+    border: 0; border-radius: 999px; padding: 11px 22px; cursor: pointer; }
+button.quiet { color: #bdbdbd; background: #1c1c1c; font-size: 14px; font-weight: 500; padding: 9px 14px; }
+button.quiet[aria-pressed="true"] { color: #000; background: #9c9c9c; }
 button:active { transform: scale(.97); }
-#status { text-align: center; min-height: 1.4em; max-width: 34em; }
+#status { text-align: center; max-width: 34em; }
+#status:empty { display: none; }
 #status.bad { color: #ff8a70; }
-#rate { font-variant-numeric: tabular-nums; color: #555; font-size: 13px; min-height: 1.4em; }
+#rate { font-variant-numeric: tabular-nums; color: #555; font-size: 13px; }
+#rate:empty { display: none; }
 .hide { display: none !important; }
 body.full #bar { display: none; }
-@media (orientation: landscape) {
-    #stage { flex-direction: row; justify-content: center; }
-    #pad { display: none; }
-    #bar { flex: 0 1 240px; height: 100%; }
-}
+/* the FM-1's panel (Controls): what is turned or held lights up */
+#panel text { fill: #8b8e94; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 600;
+    text-anchor: middle; letter-spacing: .06em; }
+#panel .body { fill: #1c1d21; }
+#panel .tray { fill: #131417; }
+#panel .well { fill: #101113; }
+#panel .face { fill: #2c2e33; stroke: #474a51; stroke-width: 2; }
+#panel .ind { stroke: #e4e4e4; stroke-width: 4; stroke-linecap: round; }
+#panel .track { fill: none; stroke: #34363c; stroke-width: 3; stroke-linecap: round; }
+#panel .arc { fill: none; stroke: #ff7a45; stroke-width: 6; stroke-linecap: round; }
+#panel .head { fill: #ff7a45; }
+#panel .arc, #panel .head { opacity: 0; transition: opacity .4s ease-out; }
+#panel .turn .arc, #panel .turn .head { opacity: 1; transition: none; }
+#panel .turn .face { stroke: #ff7a45; fill: #3a2b25; }
+#panel .cap { fill: #2a2c31; stroke: #42454c; stroke-width: 1.5; }
+#panel .on .cap { fill: #ff7a45; stroke: #ff7a45; }
+#panel .on text { fill: #1a0d06; }
+#panel .white { fill: #d4d6d9; }
+#panel .black { fill: #4b4e55; }
+#panel .white.on, #panel .black.on { fill: #ff7a45; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <div id="pad"></div>
-  <canvas id="screen" width="240" height="240"></canvas>
+  <div id="pic">
+    <canvas id="screen" width="240" height="240"></canvas>
+    <canvas id="smooth" class="hide"></canvas>
+  </div>
+  <svg id="panel" class="hide" viewBox="0 0 760 560" aria-label="The FM-1's controls"></svg>
   <div id="bar">
     <div id="status">Plug the FM-1 into this phone, then press Connect.</div>
     <div id="row">
       <button id="connect">Connect</button>
       <button id="full" class="quiet hide">Full screen</button>
+      <button id="mode" class="quiet" title="The picture: smoothed, or the FM-1's own pixels">Smooth</button>
+      <button id="ctl" class="quiet" aria-pressed="false" title="The FM-1's knobs, buttons and keys as they are used">Controls</button>
       <label id="open" class="btn hide">Open recording<input id="file" type="file" class="hide"></label>
     </div>
     <div id="rate"></div>
@@ -54,7 +81,8 @@ body.full #bar { display: none; }
 "use strict";
 // codec:begin (no page in here: tests/screen_page.js runs the same lines in node)
 // The picture as the FM-1 has it: 240 x 240 ink levels and a palette of 256 RGB565 colours.
-// feed(a frame, F0 .. F7) -> "I", "P", "R" (taken), "" (not the screen's, or one to drop), "gap" (a frame is missing).
+// feed(a frame, F0 .. F7) -> "I", "P", "R" (taken), "K" (the panel: in ctl), "" (not the screen's, or one to drop),
+// "gap" (a frame is missing).
 // A new palette comes before the pixels drawn for it (the whole picture is sent again after it): it is held
 // (pend) and goes on each row only as that row's pixels come, and is the palette once every row has, so old
 // pixels never show in new colours (a red M's levels as red specks over the picture, or the other way round).
@@ -67,6 +95,7 @@ function H1Screen() {
     this.fresh = new Uint8Array(240);            // its rows: 1, the pixels for it have come
     this.nfresh = 0;
     this.seq = -1;                               // the next frame's number; -1: waiting for an 'I'
+    this.ctl = null;                             // the last 'K': { btn, keys (bit masks), master 0..255, enc7 (detents) }
 }
 H1Screen.prototype.row = function (y) {          // a row's pixels have come: the palette coming in is on it
     if (this.pend && !this.fresh[y]) {
@@ -91,9 +120,16 @@ H1Screen.prototype.feed = function (f) {
     if (n < 6 || f[0] !== 0xF0 || f[n - 1] !== 0xF7 || f[1] !== 0x7D || f[2] !== 0x68 || f[3] !== 0x31)
         return "";
     kind = String.fromCharCode(f[4]);
-    if (kind !== "I" && kind !== "P" && kind !== "R")
+    if (kind !== "I" && kind !== "P" && kind !== "R" && kind !== "K")
         return "";
     b = this.unpack(f, 5, n - 1);
+    if (kind === "K") {                          // the panel (not numbered: not the picture)
+        if (b.length < 14)
+            return "";
+        this.ctl = { btn: b[0] | b[1] << 8, keys: (b[2] | b[3] << 8 | b[4] << 16 | b[5] << 24) >>> 0, master: b[6],
+                     enc: Array.prototype.map.call(b.subarray(7, 14), function (v) { return v << 24 >> 24; }) };
+        return "K";
+    }
     if (kind === "I") {
         if (b.length < 3 || b[0] !== 1 || b[1] !== 240 || b[2] !== 240)
             return "";
@@ -171,35 +207,342 @@ H1Screen.prototype.rgba = function (out) {       // into a 240 x 240 RGBA buffer
 };
 // codec:end
 
+// SMOOTH: the 240 x 240 picture drawn at the phone's own resolution by the GPU (WebGL), so it costs the page almost
+// nothing however big the screen: Catmull-Rom's bicubic (the 4 x 4 pixels around), held inside the range of colours
+// near it (each pixel's 3 x 3 lowest and highest, blended between the four nearest pixels, so there are no seams),
+// then its contrast raised within that range, as AMD's CAS does (MIT): an edge comes out sharp and as smooth as the
+// curve it was drawn from. h1 draws with anti-aliased lines and type, so the edges are half-tones: Scale2x/EPX and
+// xBR look for pixels of exactly the same colour and leave those as steps; this follows the half-tones instead.
+// Without WebGL: the browser's own smoothing. PIXELS: whole device pixels to each of the FM-1's.
+var SMOOTH_VS = "attribute vec2 p; varying vec2 uv;\n" +
+    "void main() { uv = vec2(p.x + 1.0, 1.0 - p.y) * 120.0 - 0.5; gl_Position = vec4(p, 0.0, 1.0); }";
+var SMOOTH_FS = [
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+    "precision highp float;",
+    "#else",
+    "precision mediump float;",
+    "#endif",
+    "uniform sampler2D img;",
+    "uniform float k;                               // the contrast an edge gets (1: none)",
+    "varying vec2 uv;                               // the FM-1's pixels, their centres at whole numbers",
+    "vec3 at(vec2 p) { return texture2D(img, (p + 0.5) / 240.0).rgb; }",
+    "void main() {",
+    "    vec2 i = floor(uv), f = uv - i, f2 = f * f, f3 = f2 * f;",
+    "    vec2 w0 = f2 - 0.5 * (f3 + f), w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w2 = 2.0 * f2 + 0.5 * f - 1.5 * f3, w3 = 0.5 * (f3 - f2);",
+    "    vec3 c0 = at(i + vec2(-1.0, -1.0)), c1 = at(i + vec2(0.0, -1.0)), c2 = at(i + vec2(1.0, -1.0)), c3 = at(i + vec2(2.0, -1.0));",
+    "    vec3 c4 = at(i + vec2(-1.0, 0.0)), c5 = at(i + vec2(0.0, 0.0)), c6 = at(i + vec2(1.0, 0.0)), c7 = at(i + vec2(2.0, 0.0));",
+    "    vec3 c8 = at(i + vec2(-1.0, 1.0)), c9 = at(i + vec2(0.0, 1.0)), c10 = at(i + vec2(1.0, 1.0)), c11 = at(i + vec2(2.0, 1.0));",
+    "    vec3 c12 = at(i + vec2(-1.0, 2.0)), c13 = at(i + vec2(0.0, 2.0)), c14 = at(i + vec2(1.0, 2.0)), c15 = at(i + vec2(2.0, 2.0));",
+    "    vec3 s = w0.y * (w0.x * c0 + w1.x * c1 + w2.x * c2 + w3.x * c3)",
+    "           + w1.y * (w0.x * c4 + w1.x * c5 + w2.x * c6 + w3.x * c7)",
+    "           + w2.y * (w0.x * c8 + w1.x * c9 + w2.x * c10 + w3.x * c11)",
+    "           + w3.y * (w0.x * c12 + w1.x * c13 + w2.x * c14 + w3.x * c15);",
+    "    vec3 r0 = min(min(c0, c1), c2), r1 = min(min(c4, c5), c6), r2 = min(min(c8, c9), c10);",
+    "    vec3 r3 = min(min(c12, c13), c14), q0 = min(min(c1, c2), c3), q1 = min(min(c5, c6), c7);",
+    "    vec3 q2 = min(min(c9, c10), c11), q3 = min(min(c13, c14), c15);",
+    "    vec3 lo = mix(mix(min(min(r0, r1), r2), min(min(q0, q1), q2), f.x),",
+    "                  mix(min(min(r1, r2), r3), min(min(q1, q2), q3), f.x), f.y);",
+    "    r0 = max(max(c0, c1), c2); r1 = max(max(c4, c5), c6); r2 = max(max(c8, c9), c10);",
+    "    r3 = max(max(c12, c13), c14); q0 = max(max(c1, c2), c3); q1 = max(max(c5, c6), c7);",
+    "    q2 = max(max(c9, c10), c11); q3 = max(max(c13, c14), c15);",
+    "    vec3 hi = mix(mix(max(max(r0, r1), r2), max(max(q0, q1), q2), f.x),",
+    "                  mix(max(max(r1, r2), r3), max(max(q1, q2), q3), f.x), f.y);",
+    "    vec3 d = hi - lo;",
+    "    s = clamp(s, lo, hi);",
+    "    float n = dot(d, d), t = n > 1e-5 ? dot(s - lo, d) / n : 0.5;",
+    "    s = clamp(s + (clamp((t - 0.5) * k + 0.5, 0.0, 1.0) - t) * d, lo, hi);",
+    "    gl_FragColor = vec4(s, 1.0);",
+    "}"].join("\n");
+
 (function () {
     var $ = function (id) { return document.getElementById(id); };
-    var canvas = $("screen"), ctx = canvas.getContext("2d", { alpha: false });
+    var canvas = $("screen"), ctx = canvas.getContext("2d", { alpha: false }), glc = $("smooth"), gl = null, glk = null;
     var image = ctx.createImageData(240, 240), image32 = new Uint32Array(image.data.buffer);
-    var scr = new H1Screen(), dirty = false, access = null, outs = [], linked = false, timer = 0, lock = null;
-    var got = { frames: 0, bytes: 0, t: 0 }, part = [];
+    var image8 = new Uint8Array(image.data.buffer);
+    var scr = new H1Screen(), dirty = true, access = null, outs = [], linked = false, timer = 0, lock = null;
+    var got = { frames: 0, bytes: 0, t: 0 }, part = [], spent = { ms: 0, n: 0 };
+    var smooth = pref("smooth", true), controls = pref("controls", false), sharp = 1, pan = null;
     var ASK = function (n) { return [0xF0, 0x7D, 0x68, 0x31, 0x53, n, 0xF7]; };
+
+    function pref(name, def) {                   // the choices kept for the next time (none in a private window)
+        try {
+            var v = localStorage.getItem("h1screen." + name);
+            return v === null ? def : v === "1";
+        } catch (e) {
+            return def;
+        }
+    }
+    function keep(name, on) {
+        try { localStorage.setItem("h1screen." + name, on ? "1" : "0"); } catch (e) { /* (not kept: fine) */ }
+    }
 
     function say(text, bad) {
         $("status").textContent = text;
         $("status").className = bad ? "bad" : "";
+        fit();
     }
 
-    function fit() {                             // whole device pixels to each of the FM-1's: sharp at any size
-        var dpr = window.devicePixelRatio || 1, full = document.body.classList.contains("full");
-        var land = window.innerWidth > window.innerHeight;
-        var w = window.innerWidth - (land && !full ? 200 : 0), h = window.innerHeight - (land || full ? 0 : 120);
-        var k = Math.floor(Math.min(w, h) * dpr / 240);
-        var side = k >= 1 ? k * 240 / dpr : Math.min(w, h);
-        canvas.style.width = canvas.style.height = side + "px";
+    function glStart() {                         // SMOOTH's WebGL, or null (then the browser smooths)
+        var g, prog, buf, tex, loc;
+        try {
+            g = glc.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false });
+            if (!g)
+                return null;
+            prog = g.createProgram();
+            [[g.VERTEX_SHADER, SMOOTH_VS], [g.FRAGMENT_SHADER, SMOOTH_FS]].forEach(function (s) {
+                var sh = g.createShader(s[0]);
+                g.shaderSource(sh, s[1]);
+                g.compileShader(sh);
+                if (!g.getShaderParameter(sh, g.COMPILE_STATUS))
+                    throw new Error(g.getShaderInfoLog(sh));
+                g.attachShader(prog, sh);
+            });
+            g.linkProgram(prog);
+            if (!g.getProgramParameter(prog, g.LINK_STATUS))
+                throw new Error(g.getProgramInfoLog(prog));
+            g.useProgram(prog);
+            buf = g.createBuffer();
+            g.bindBuffer(g.ARRAY_BUFFER, buf);
+            g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+            loc = g.getAttribLocation(prog, "p");
+            g.enableVertexAttribArray(loc);
+            g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
+            tex = g.createTexture();
+            g.bindTexture(g.TEXTURE_2D, tex);
+            g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST);
+            g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
+            g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+            g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+            g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 240, 240, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+            glk = g.getUniformLocation(prog, "k");
+            return g;
+        } catch (e) {
+            if (window.console)
+                console.warn("SMOOTH without WebGL: " + e.message);
+            return null;
+        }
+    }
+
+    function paint() {                           // the picture into the canvas that shows it
+        var t0 = performance.now();
+        scr.rgba(image32);
+        if (smooth && gl) {
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 240, 240, gl.RGBA, gl.UNSIGNED_BYTE, image8);
+            gl.viewport(0, 0, glc.width, glc.height);
+            gl.uniform1f(glk, sharp);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+        } else {
+            ctx.putImageData(image, 0, 0);
+        }
+        spent.ms += performance.now() - t0;
+        spent.n++;
     }
 
     function draw() {
         if (dirty) {
             dirty = false;
-            scr.rgba(image32);
-            ctx.putImageData(image, 0, 0);
+            paint();
         }
         requestAnimationFrame(draw);
+    }
+
+    // Where things go: the picture alone in the middle of the screen, as big as it fits; with Controls, the picture
+    // and the panel together in the middle (one above the other on a tall screen, side by side on a wide one). The
+    // buttons below (a tall screen) or on the right (a wide one), never over the picture; none in full screen.
+    var ASPECT = 760 / 560, GAP = 8;
+    function fit() {
+        var stage = $("stage"), bar = $("bar"), pic = $("pic"), svg = $("panel");
+        var vw = stage.clientWidth, vh = stage.clientHeight, dpr = window.devicePixelRatio || 1;
+        var full = document.body.classList.contains("full"), land = vw > vh * 1.15, side = 0, below = 0;
+        var bw, bh, S, x, y, pw = 0, ph = 0, px = 0, py = 0, sc, pc, sr, pr, k, d, z;
+        bar.classList.toggle("side", land);
+        if (!full && land) {
+            side = Math.round(Math.min(240, Math.max(170, vw * 0.24)));
+            bar.style.width = side + "px";
+        } else {
+            bar.style.width = "";
+            below = full ? 0 : bar.offsetHeight;
+        }
+        bw = vw - side;
+        bh = vh - below;
+        if (!controls) {
+            S = Math.min(bw, bh);
+            x = (vw - S) / 2 + S > bw ? (bw - S) / 2 : (vw - S) / 2;   // the screen's middle, if the buttons let it
+            y = (vh - S) / 2 + S > bh ? (bh - S) / 2 : (vh - S) / 2;
+        } else {
+            sc = Math.min(bw, bh * 0.6);                                // one above the other
+            pc = Math.min(bw - 2 * GAP, (bh - sc - GAP) * ASPECT);
+            sr = Math.min(bh, bw * 0.56);                               // side by side
+            pr = Math.min(bw - sr - 2 * GAP, bh * ASPECT);
+            if (sc >= sr) {
+                S = sc;
+                pw = pc;
+                ph = pw / ASPECT;
+                y = (bh - S - GAP - ph) / 2;
+                x = (bw - S) / 2;
+                px = (bw - pw) / 2;
+                py = y + S + GAP;
+            } else {
+                S = sr;
+                pw = pr;
+                ph = pw / ASPECT;
+                x = (bw - S - GAP - pw) / 2;
+                y = (bh - S) / 2;
+                px = x + S + GAP;
+                py = (bh - ph) / 2;
+            }
+        }
+        z = function (v) { return Math.round(v * dpr) / dpr; };         // on the phone's own pixels
+        pic.style.left = z(x) + "px";
+        pic.style.top = z(y) + "px";
+        pic.style.width = pic.style.height = z(S) + "px";
+        svg.classList.toggle("hide", !controls);
+        if (controls) {
+            svg.style.left = z(px) + "px";
+            svg.style.top = z(py) + "px";
+            svg.style.width = z(pw) + "px";
+            svg.style.height = z(ph) + "px";
+        }
+        if (smooth && gl) {
+            d = Math.max(1, Math.round(S * dpr));
+            if (glc.width !== d) {
+                glc.width = glc.height = d;
+                dirty = true;
+            }
+            glc.style.width = glc.style.height = d / dpr + "px";
+            glc.style.left = glc.style.top = "0px";
+            sharp = Math.max(1, Math.min(4, d / 240 * 0.7));            // an edge about a pixel and a half wide
+        } else {
+            k = Math.floor(S * dpr / 240);                              // PIXELS: whole device pixels to each
+            d = smooth || k < 1 ? S : k * 240 / dpr;
+            canvas.style.width = canvas.style.height = d + "px";
+            canvas.style.left = canvas.style.top = z((S - d) / 2) + "px";
+        }
+        glc.classList.toggle("hide", !(smooth && gl));
+        canvas.classList.toggle("hide", smooth && !!gl);
+        canvas.classList.toggle("px", !smooth);
+    }
+
+    function setMode(on) {
+        smooth = on;
+        keep("smooth", on);
+        if (smooth && !gl)
+            gl = glStart();
+        $("mode").textContent = smooth ? "Smooth" : "Pixels";
+        dirty = true;
+        fit();
+    }
+
+    function setControls(on) {
+        controls = on;
+        keep("controls", on);
+        $("ctl").setAttribute("aria-pressed", on ? "true" : "false");
+        fit();
+    }
+
+    // ---- the FM-1's panel: its controls where the FM-1 has them (the places after fm1-base's panel drawing,
+    // web/fm1panel.js, MPL-2.0, Charles Vestal, and the FM-1 browser simulator, MIT, Jake Handy; drawn anew here).
+    // The screen's own place is left out: the picture is right there. A turned knob shows an arrow the way it went
+    // for about half a second; a button or a key is lit while it is held.
+    function panel(svg) {
+        var NS = "http://www.w3.org/2000/svg", knobs = [], btns = [], keys = [], master, last = -1, i, x, P;
+        var WHITE = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26], BLACK = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];
+        var AFTER = [0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14];   // a black key sits after this white one
+        function el(tag, at, parent) {
+            var e = document.createElementNS(NS, tag), a;
+            for (a in at)
+                e.setAttribute(a, at[a]);
+            parent.appendChild(e);
+            return e;
+        }
+        function text(g, x, y, s, size) {
+            el("text", { x: x, y: y, "font-size": size }, g).textContent = s;
+        }
+        function at(k, r, a) {                   // a point on a circle round the knob, a degrees clockwise from the top
+            a = (a - 90) * Math.PI / 180;
+            return (k.x + r * Math.cos(a)).toFixed(1) + " " + (k.y + r * Math.sin(a)).toFixed(1);
+        }
+        function knob(x, y, r, name) {
+            var g = el("g", {}, svg), k = { g: g, x: x, y: y, r: r, a: 0, t: 0 };
+            el("circle", { cx: x, cy: y, r: r + 6, "class": "well" }, g);
+            k.track = el("path", { "class": "track" }, g);
+            k.arc = el("path", { "class": "arc" }, g);
+            k.head = el("path", { "class": "head" }, g);
+            el("circle", { cx: x, cy: y, r: r, "class": "face" }, g);
+            k.ind = el("line", { x1: x, y1: y - r + 5, x2: x, y2: y - r + 14, "class": "ind" }, g);
+            text(g, x, y - r - 17, name, 16);
+            return k;
+        }
+        function spin(k, a) {
+            k.a = a;
+            k.ind.setAttribute("transform", "rotate(" + a.toFixed(1) + " " + k.x + " " + k.y + ")");
+        }
+        function turned(k, dir) {                // the arrow: from behind the mark, past it, the way it went
+            var R = k.r + 12, a0 = k.a - dir * 60, a1 = k.a + dir * 12;
+            k.arc.setAttribute("d", "M " + at(k, R, a0) + " A " + R + " " + R + " 0 0 " + (dir > 0 ? 1 : 0) + " " + at(k, R, a1));
+            k.head.setAttribute("d", "M " + at(k, R - 9, a1) + " L " + at(k, R, a1 + dir * 24) + " L " + at(k, R + 9, a1) + " Z");
+            k.g.classList.add("turn");
+            clearTimeout(k.t);
+            k.t = setTimeout(function () { k.g.classList.remove("turn"); }, 150);
+        }
+        function button(x, y, w, h, name, bit) {
+            var g = el("g", {}, svg);
+            el("rect", { x: x, y: y, width: w, height: h, rx: 9, "class": "cap" }, g);
+            text(g, x + w / 2, y + h / 2 + 5.5, name, 15);
+            btns[bit] = g;
+        }
+        function pot(v) { return -135 + 270 * v / 255; }
+        el("rect", { x: 0, y: 0, width: 760, height: 560, rx: 30, "class": "body" }, svg);
+        // left: MASTER (a pot: its travel drawn) and the three encoders; OCT below
+        master = knob(78, 82, 28, "MASTER");
+        master.track.setAttribute("d", "M " + at(master, 38, -135) + " A 38 38 0 1 1 " + at(master, 38, 135));
+        knobs[0] = knob(188, 82, 28, "SELECT");
+        knobs[2] = knob(78, 192, 28, "PRESETS");
+        knobs[1] = knob(188, 192, 28, "ALGORITHM");
+        el("rect", { x: 26, y: 252, width: 214, height: 56, rx: 12, "class": "tray" }, svg);
+        button(36, 261, 92, 38, "OCT −", 12);
+        button(138, 261, 92, 38, "OCT +", 13);
+        // right: the four knobs over the twelve buttons, two rows of six as on the FM-1
+        for (i = 0; i < 4; i++)
+            knobs[3 + i] = knob(332 + i * 116, 82, 26, "KNOB " + (i + 1));
+        el("rect", { x: 278, y: 140, width: 456, height: 130, rx: 14, "class": "tray" }, svg);
+        ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC"].forEach(function (n, b) {
+            button(290 + b % 6 * 74, 152 + (b / 6 | 0) * 58, 62, 46, n, b);
+        });
+        // the keys, F3 to G5: the black ones in the upper row
+        el("rect", { x: 20, y: 324, width: 720, height: 216, rx: 16, "class": "tray" }, svg);
+        P = 696 / 16;
+        for (i = 0; i < 11; i++) {
+            x = 32 + (AFTER[i] + 1) * P;
+            keys[BLACK[i]] = el("rect", { x: x - 16, y: 334, width: 32, height: 76, rx: 8, "class": "black" }, svg);
+        }
+        for (i = 0; i < 16; i++)
+            keys[WHITE[i]] = el("rect", { x: 32 + i * P + (P - 36) / 2, y: 418, width: 36, height: 112, rx: 8, "class": "white" }, svg);
+        spin(master, pot(0));
+
+        return {
+            show: function (c) {                 // a 'K' frame (H1Screen's ctl)
+                var i, k, d;
+                for (i = 0; i < 14; i++)
+                    btns[i].classList.toggle("on", !!(c.btn >> i & 1));
+                for (i = 0; i < 27; i++)
+                    keys[i].classList.toggle("on", !!(c.keys >>> i & 1));
+                for (i = 0; i < 7; i++)
+                    if ((d = c.enc[i])) {
+                        k = knobs[i];
+                        spin(k, k.a + Math.max(-90, Math.min(90, d * 18)));
+                        turned(k, d > 0 ? 1 : -1);
+                    }
+                spin(master, pot(c.master));
+                if (last >= 0 && c.master !== last)
+                    turned(master, c.master > last ? 1 : -1);
+                last = c.master;
+            },
+            clear: function () {
+                btns.concat(keys).forEach(function (e) { e.classList.remove("on"); });
+                last = -1;
+            }
+        };
     }
 
     function send(n) {
@@ -213,15 +556,18 @@ H1Screen.prototype.rgba = function (out) {       // into a 240 x 240 RGBA buffer
         if (what === "I") {
             if (!linked) {
                 linked = true;
-                say("");
                 $("connect").textContent = "Disconnect";
                 $("full").classList.remove("hide");
+                say("");
             }
         } else if (what === "gap") {
             send(1);                             // a frame went missing: everything again
         } else if (what === "P" || what === "R") {
             dirty = true;
             got.frames++;
+            got.bytes += f.length;
+        } else if (what === "K") {
+            pan.show(scr.ctl);
             got.bytes += f.length;
         }
     }
@@ -277,6 +623,7 @@ H1Screen.prototype.rgba = function (out) {       // into a 240 x 240 RGBA buffer
         outs = [];
         linked = false;
         scr.seq = -1;
+        pan.clear();
         if (lock) {
             lock.release().catch(function () {});
             lock = null;
@@ -309,8 +656,11 @@ H1Screen.prototype.rgba = function (out) {       // into a 240 x 240 RGBA buffer
             timer = setInterval(function () {    // every second: go on (or, not shown yet: show)
                 var now = Date.now(), dt = (now - got.t) / 1000;
                 send(linked && scr.seq >= 0 ? 2 : 1);
+                var was = $("rate").textContent;
                 if (linked)
                     $("rate").textContent = got.frames ? Math.round(got.bytes / dt / 102.4) / 10 + " KB/s" : "";
+                if (!was !== !$("rate").textContent)
+                    fit();                       // (the line came or went: the buttons' height)
                 got.frames = got.bytes = 0;
                 got.t = now;
             }, 1000);
@@ -323,6 +673,8 @@ H1Screen.prototype.rgba = function (out) {       // into a 240 x 240 RGBA buffer
     }
 
     $("connect").onclick = connect;
+    $("mode").onclick = function () { setMode(!smooth); };
+    $("ctl").onclick = function () { setControls(!controls); };
     $("full").onclick = function () {
         var el = document.documentElement;
         if (el.requestFullscreen)
@@ -330,7 +682,7 @@ H1Screen.prototype.rgba = function (out) {       // into a 240 x 240 RGBA buffer
         document.body.classList.add("full");
         fit();
     };
-    canvas.onclick = function () {               // a tap on the picture: the buttons back
+    $("pic").onclick = function () {             // a tap on the picture: the buttons back
         if (document.body.classList.contains("full")) {
             if (document.fullscreenElement)
                 document.exitFullscreen().catch(function () {});
@@ -346,9 +698,12 @@ H1Screen.prototype.rgba = function (out) {       // into a 240 x 240 RGBA buffer
     document.addEventListener("visibilitychange", awake);
     window.addEventListener("resize", fit);
     window.addEventListener("pagehide", function () { send(0); });
+    glc.addEventListener("webglcontextlost", function (e) { e.preventDefault(); gl = null; fit(); });
+    glc.addEventListener("webglcontextrestored", function () { gl = smooth ? glStart() : null; dirty = true; fit(); });
 
     // #test: a recording played instead of an FM-1 (a file of frames: the host simulator's sysex_log), for checking
-    // the page without one. window.h1test.play(bytes) too.
+    // the page without one. window.h1test.play(bytes) too; h1test.cost(n): the milliseconds a picture takes to draw
+    // (n of them, each waited for: the page's own work and the GPU's).
     function play(raw, done) {
         var i = 0, t = setInterval(function () {
             var n = 0, j;
@@ -367,16 +722,28 @@ H1Screen.prototype.rgba = function (out) {       // into a 240 x 240 RGBA buffer
             }
         }, 16);
     }
+    function cost(n) {
+        var t0 = performance.now(), i, px = new Uint8Array(4);
+        for (i = 0; i < n; i++) {
+            paint();
+            if (smooth && gl)
+                gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // (waits for the GPU)
+        }
+        return { ms: (performance.now() - t0) / n, size: smooth && gl ? glc.width : 240, gl: !!(smooth && gl) };
+    }
     if (location.hash === "#test") {
         $("open").classList.remove("hide");
+        $("full").classList.remove("hide");
         $("file").onchange = function () {
             var r = new FileReader();
             r.onload = function () { play(new Uint8Array(r.result)); };
             r.readAsArrayBuffer(this.files[0]);
         };
-        window.h1test = { screen: scr, play: play, bytes: bytes };
+        window.h1test = { screen: scr, play: play, bytes: bytes, cost: cost, spent: spent };
     }
-    fit();
+    pan = panel($("panel"));
+    setMode(smooth);
+    setControls(controls);
     draw();
 })();
 </script>

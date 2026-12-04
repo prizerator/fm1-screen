@@ -56,6 +56,8 @@
   dialog .row { display: flex; gap: 12px; justify-content: flex-end; margin: 24px 0 0; }
   button.plain { background: none; color: var(--fg); border: 1px solid var(--dim); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  details.more { margin: 32px 0 0; border-top: 1px solid var(--dim); padding: 12px 0 0; }
+  details.more summary { cursor: pointer; color: var(--dim); }
 </style>
 </head>
 <body>
@@ -63,17 +65,8 @@
   <button type="button" class="lang" id="lang" lang="ja">日本語</button>
   <h1>Install h1-grid</h1>
   <p data-t="intro">Connect the FM-1 by USB, then press Install. It works in Chrome or Edge; the browser asks once to allow MIDI: allow it.</p>
+  <p><b>По-русски:</b> подключите FM-1 кабелем → <b>Install</b> → разрешите MIDI. Кабель не трогать, пока прибор сам не перезапустится. Галочку m-bootloader ставить не нужно.</p>
   <p data-t="warn">Do not unplug the USB cable while writing.</p>
-  <p class="small" data-t="direct"></p>
-  <p class="small"><span data-t="brick"></span>
-    <a href="https://github.com/hugelton/felucca-bsp/tree/main/tools" data-t="bricklink">recovering an FM-1 that won't start</a></p>
-  <p class="small" data-t="back"></p>
-  <p class="small"><a href="https://www.m-vave.com/download" target="_blank" rel="noopener">www.m-vave.com/download<span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
-  <div id="mbootopt" hidden>
-    <p class="opt"><input type="checkbox" id="mboot"><label for="mboot" data-t="mboot"></label></p>
-    <p class="small"><span data-t="mbootwhy"></span>
-      <a href="https://github.com/jvitkauskas/m-bootloader" target="_blank" rel="noopener">github.com/jvitkauskas/m-bootloader<span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
-  </div>
   <p class="backup"><strong data-t="bakh">Back up first.</strong> <span data-t="confirmbak"></span>
     <a class="baklink" href="../backup/" target="_blank" rel="noopener"><span data-t="backuplink"></span><span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
   <p><button type="button" id="go" disabled data-t="install">Install</button></p>
@@ -87,6 +80,17 @@
     <p class="small" data-t="pickwhy"></p>
     <ul id="portlist" class="small"></ul>
     <p id="pickstatus" role="status"></p>
+  </div>
+  <details class="more"><summary>More / Дополнительно — not needed for a normal install: recovery, m-bootloader, the stock firmware, a crash report</summary>
+  <p class="small" data-t="direct"></p>
+  <p class="small"><span data-t="brick"></span>
+    <a href="https://github.com/hugelton/felucca-bsp/tree/main/tools" data-t="bricklink">recovering an FM-1 that won't start</a></p>
+  <p class="small" data-t="back"></p>
+  <p class="small"><a href="https://www.m-vave.com/download" target="_blank" rel="noopener">www.m-vave.com/download<span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
+  <div id="mbootopt" hidden>
+    <p class="opt"><input type="checkbox" id="mboot"><label for="mboot" data-t="mboot"></label></p>
+    <p class="small"><span data-t="mbootwhy"></span>
+      <a href="https://github.com/jvitkauskas/m-bootloader" target="_blank" rel="noopener">github.com/jvitkauskas/m-bootloader<span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
   </div>
   <h2 data-t="stockh">Back to the stock firmware</h2>
   <p class="small" data-t="stockwhy"></p>
@@ -103,6 +107,7 @@
   <p id="reportstatus" role="status"></p>
   <label class="sr" for="report" data-t="reportlabel">Crash report</label>
   <textarea id="report" readonly hidden rows="14"></textarea>
+  </details>
   <p><a href="../" data-t="manual">Back to h1-grid</a></p>
 </main>
 <dialog id="appask" aria-labelledby="appaskh">
@@ -1094,7 +1099,7 @@ const log = (t) => {
   if (atEnd) el.scrollTop = el.scrollHeight;
 };
 let image = null, boot = null, res = null;
-const meta = {"version": "9.12.4", "product": "FM-1_481091204", "pkg": "../firmware/h1-grid-9.12.4.fwsc", "backup": false, "res": null, "boot": {"pkg": "../firmware/m-bootloader-2.3.fwsc", "version": "2.3", "sha256": "0299c41368f6d5d8f39776b3cad597a1c95677c27f3ca855c29368daf3d1d4e0"}};
+const meta = {"version": "9.12.5", "product": "FM-1_481091205", "pkg": "../firmware/h1-grid-9.12.5.fwsc", "backup": false, "res": null, "boot": {"pkg": "../firmware/m-bootloader-2.3.fwsc", "version": "2.3", "sha256": "0299c41368f6d5d8f39776b3cad597a1c95677c27f3ca855c29368daf3d1d4e0"}};
 /* the firmware's own steps around an install (its site's install_app script, or none): before(midi, ui) runs before
    anything is written, may ask (ui.ask) and returns its state, or false to stop there; after(midi, ui, state) once
    the new firmware has started (it waits for it itself). A failure in after is said, the install stays done */

@@ -1,4 +1,4 @@
-# h1-grid 9.12.13: что нового на приборе
+# h1-grid 9.12.14: что нового на приборе
 
 [Шпаргалка по кнопкам](https://prizerator.github.io/fm1-screen/controls.html)
 

@@ -53,7 +53,7 @@ python installer/fm1_install.py h1-grid-2026-12-04.fwsc
 Управлять прибором с телефона нельзя, только смотреть. Чтобы страница открывалась одной иконкой: меню Chrome → «Добавить на главный экран».
 
 ## Лицензии
-- h1 распространяется по лицензии MIT, © 2026 Jake Handy. Изменения в этой версии — по той же лицензии.
+- h1 распространяется по лицензии MIT, © 2026 Jake Handy. Изменения в этой версии — по той же лицензии. Текст лицензии — [LICENSE-h1-MIT.txt](LICENSE-h1-MIT.txt).
 - В прошивке есть [fm1-base](https://github.com/charlesvestal/fm1-base) (Charles Vestal) и [felucca-bsp](https://github.com/hugelton/felucca-bsp) (Leo Kuroshita, Hügelton Instruments). Они без изменений, лицензия MPL-2.0. Установщик тоже взят из fm1-base без изменений.
 - Инструменты с сэмплами (BARD, TWANG, PLUNK) сделаны на записях, свободных от прав (CC0).
 - M-VAVE и FM-1 — товарные знаки их владельцев. Проект с M-VAVE не связан.
